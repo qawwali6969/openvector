@@ -44,6 +44,7 @@ pub mod image_resize;
 pub mod jpeg_coefficients;
 pub mod jpeg_input;
 pub mod palette;
+pub mod parallel;
 pub mod pdf;
 pub mod pixel_input;
 pub mod pixel_map;

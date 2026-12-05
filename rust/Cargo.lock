@@ -3701,7 +3701,7 @@ dependencies = [
 
 [[package]]
 name = "openvector"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "base64",
  "cc",
@@ -3709,6 +3709,7 @@ dependencies = [
  "libc",
  "num-bigint",
  "num-traits",
+ "rayon",
  "same-file",
  "serde",
  "serde_json",
@@ -3719,7 +3720,7 @@ dependencies = [
 
 [[package]]
 name = "openvector-cli"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "base64",
  "ctrlc",
@@ -3731,7 +3732,7 @@ dependencies = [
 
 [[package]]
 name = "openvector-gui"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "base64",
  "core-foundation-sys",
@@ -3752,7 +3753,7 @@ dependencies = [
 
 [[package]]
 name = "openvector-node"
-version = "0.1.8"
+version = "0.2.0"
 dependencies = [
  "napi",
  "napi-build",
