@@ -1,3 +1,11 @@
+> **Fork notice**
+>
+> This is a fork of [**Microck/openvector**](https://github.com/Microck/openvector) — _raster-to-vector conversion in the browser, on the desktop, in the terminal, and in node.js._
+> The code is upstream's, unchanged; this fork adds one thing: [**AGENT_SETUP.md**](AGENT_SETUP.md), a short practical guide for **AI assistants working from a chat** — install the `openvector` CLI, verify it, trace an image the user just sent, and hand back SVG, PDF, EPS, AI, DXF or PNG.
+> Licensed under [AGPL-3.0](LICENSE), as upstream.
+
+---
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/openvector-logo-reversed.png">
