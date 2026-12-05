@@ -85,38 +85,102 @@ pub struct ImageKernel {
     backgrounds: Vec<i32>,
     pixel_energies: Vec<f64>,
     touched_pixels: Vec<usize>,
+    trace_scratch: Vec<TraceScratch>,
     energy: f64,
 }
 
 fn fr(v: f64) -> f64 { v as f32 as f64 }
 
-impl ImageKernel {
-    pub fn new(width: usize, height: usize, bgra: Vec<u8>, node_count: usize, regions: Vec<KernelRegion>, colors: Vec<f32>) -> Self {
-        ImageKernel { node_count, width, height, regions, bgra, colors, flags: vec![0; width * height], invalid: BTreeSet::new(),
-            scratch: PixelFragmentScratch::new(), records: Vec::new(), lists: Vec::new(), backgrounds: Vec::new(), pixel_energies: Vec::new(), touched_pixels: Vec::new(), energy: 0.0 }
-    }
+/// One region's record run for one evaluation of the kernel, reused between
+/// evaluations.
+///
+/// `trace_pixels` used to append straight into the kernel, which made the
+/// whole edge pass sequential: `append` pushed into the shared record vector
+/// and linked each record into its pixel's list. The pass is a pure function of
+/// the positions, though — every record of a region is decided by that region's
+/// contour alone — so each region now builds its own run (with the pixel each
+/// record lands in) and `trace_pixels` merges the runs back in region order.
+/// Merging in that order reproduces the sequential append exactly: same
+/// records, same record order, same per-pixel list order, same `touched_pixels`
+/// sequence.
+#[derive(Default, Clone, Debug)]
+struct TraceScratch {
+    records: Vec<Record>,
+    pixels: Vec<usize>,
+}
 
+impl TraceScratch {
+    /// Start a new evaluation with the allocations from the previous one.
+    fn reset(&mut self) {
+        self.records.clear();
+        self.pixels.clear();
+    }
+}
+
+/// Where a region's records go: its own reused run, or straight into the kernel.
+trait RecordSink {
+    fn push_record(&mut self, record: Record, pixel: usize);
+}
+
+impl RecordSink for TraceScratch {
+    fn push_record(&mut self, record: Record, pixel: usize) {
+        self.records.push(record);
+        self.pixels.push(pixel);
+    }
+}
+
+/// The sequential append itself: the record goes into the shared vector and is
+/// linked onto the end of its pixel's list as it arrives. A host with a single
+/// usable CPU traces into this sink, so the sequential cost stays exactly what
+/// it was before the parallel path existed.
+struct KernelRecords<'a> {
+    records: &'a mut Vec<Record>,
+    lists: &'a mut [List],
+    touched: &'a mut Vec<usize>,
+}
+
+impl RecordSink for KernelRecords<'_> {
+    fn push_record(&mut self, record: Record, pixel: usize) {
+        let id = self.records.len();
+        self.records.push(record);
+        let list = &mut self.lists[pixel];
+        // Track each pixel once per evaluation, even if clipping later removes its head.
+        if list.tail == NONE { self.touched.push(pixel); }
+        if list.tail != NONE { self.records[list.tail].next = id; } else { list.head = id; }
+        list.tail = id;
+    }
+}
+
+/// Tracing state for one region: the input it reads and the run it writes.
+struct RegionTracer<'a, S: RecordSink> {
+    width: f64,
+    height: f64,
+    width_px: usize,
+    contour: &'a [usize],
+    positions: &'a [f64],
+    region: usize,
+    sink: &'a mut S,
+}
+
+impl<S: RecordSink> RegionTracer<'_, S> {
+    /// The sequential `append` without the shared writes: bounds check,
+    /// perimeter, record, and the pixel the record belongs to.
     #[allow(clippy::too_many_arguments)]
-    fn append(&mut self, column: f64, row: f64, region: usize, sample: usize, flags: i32, x: f64, y: f64, turn: f64) {
-        if column < 0.0 || row < 0.0 || column >= self.width as f64 || row >= self.height as f64 { return; }
+    fn append(&mut self, column: f64, row: f64, sample: usize, flags: i32, x: f64, y: f64, turn: f64) {
+        if column < 0.0 || row < 0.0 || column >= self.width || row >= self.height { return; }
         let mut perimeter = -1.0;
         if flags & 1 != 0 {
             perimeter = if flags & 0x100 == 0 {
                 if y == row { fr(x - column) } else { fr(3.0 - (x - column)) }
             } else if x == column { fr(4.0 - (y - row)) } else { fr((y - row) + 1.0) };
         }
-        let id = self.records.len();
-        self.records.push(Record { flags, sample: sample as i32, region, x: fr(x), y: fr(y), perimeter, turn: fr(turn), next: NONE });
-        let pixel = row as usize * self.width + column as usize;
-        let list = &mut self.lists[pixel];
-        // Track each pixel once per evaluation, even if clipping later removes its head.
-        if list.tail == NONE { self.touched_pixels.push(pixel); }
-        if list.tail != NONE { self.records[list.tail].next = id; } else { list.head = id; }
-        list.tail = id;
+        self.sink.push_record(Record { flags, sample: sample as i32, region: self.region, x: fr(x), y: fr(y), perimeter, turn: fr(turn), next: NONE },
+            row as usize * self.width_px + column as usize);
     }
 
-    fn trace_edge(&mut self, positions: &[f64], region: usize, sample: usize, turn: f64) {
-        let contour = &self.regions[region].contour;
+    fn trace_edge(&mut self, sample: usize, turn: f64) {
+        let contour = self.contour;
+        let positions = self.positions;
         let first = contour[sample] * 2;
         let last = contour[(sample + 1) % contour.len()] * 2;
         let (x0, y0, x1, y1) = (positions[first], positions[first + 1], positions[last], positions[last + 1]);
@@ -130,7 +194,7 @@ impl ImageKernel {
                 if y0 == grid_y { row += if dy < 0.0 { -1.0 } else { 0.0 }; flags = 0x187; } else { flags = 0x105; }
             } else { row += if dy < 0.0 { -1.0 } else { 0.0 }; flags = 0x85; }
         } else { flags = 4; }
-        self.append(column, row, region, sample, flags, x0, y0, turn);
+        self.append(column, row, sample, flags, x0, y0, turn);
         let (mut cx, mut cy) = (x0, y0);
         loop {
             let (mut fx, mut fy) = (2.0, 2.0);
@@ -145,19 +209,19 @@ impl ImageKernel {
             column = grid_x.trunc();
             row = grid_y.trunc();
             if grid_x == column && grid_y == row {
-                self.append(column, row, region, sample, 0x183, grid_x, grid_y, turn);
+                self.append(column, row, sample, 0x183, grid_x, grid_y, turn);
                 ox = column - 1.0;
-                self.append(ox, row, region, sample, 0x183, grid_x, grid_y, turn);
+                self.append(ox, row, sample, 0x183, grid_x, grid_y, turn);
                 row -= 1.0;
-                self.append(column, row, region, sample, 0x183, grid_x, grid_y, turn);
+                self.append(column, row, sample, 0x183, grid_x, grid_y, turn);
                 flags = 0x183;
             } else {
                 flags |= 1;
-                self.append(column, row, region, sample, flags, grid_x, grid_y, turn);
+                self.append(column, row, sample, flags, grid_x, grid_y, turn);
                 row += oy;
                 ox += column;
             }
-            self.append(ox, row, region, sample, flags, grid_x, grid_y, turn);
+            self.append(ox, row, sample, flags, grid_x, grid_y, turn);
             cx = grid_x; cy = grid_y;
         }
         grid_x = x1.floor(); grid_y = y1.floor();
@@ -166,10 +230,40 @@ impl ImageKernel {
             let oy = if dy <= 0.0 { 0.0 } else { -1.0 };
             column = x1.trunc(); row = y1.trunc();
             if x1 == grid_x {
-                if y1 == grid_y { self.append(column + ox, row + oy, region, sample, 0x197, x1, y1, turn); }
-                else { self.append(column + ox, row, region, sample, 0x115, x1, y1, turn); }
-            } else { self.append(column, row + oy, region, sample, 0x95, x1, y1, turn); }
+                if y1 == grid_y { self.append(column + ox, row + oy, sample, 0x197, x1, y1, turn); }
+                else { self.append(column + ox, row, sample, 0x115, x1, y1, turn); }
+            } else { self.append(column, row + oy, sample, 0x95, x1, y1, turn); }
         }
+    }
+}
+
+/// Trace one region at the given positions into `sink`, returning its winding turn.
+fn trace_region_into<S: RecordSink>(sink: &mut S, model: &KernelRegion, width: f64, height: f64,
+    positions: &[f64], region: usize) -> f64 {
+    let contour = &model.contour;
+    let n = contour.len();
+    let mut tracer = RegionTracer { width, height, width_px: width as usize, contour, positions, region, sink };
+    let mut previous = contour_angle_step(positions[contour[1] * 2 + 1] - positions[contour[0] * 2 + 1],
+        positions[contour[1] * 2] - positions[contour[0] * 2], 0.0).angle;
+    let mut turn = 0.0;
+    for sample in 0..=n {
+        if sample > 0 {
+            let (first, last) = (contour[sample % n] * 2, contour[(sample + 1) % n] * 2);
+            let step = contour_angle_step(positions[last + 1] - positions[first + 1], positions[last] - positions[first], previous);
+            let mut difference = step.difference;
+            if difference > PI { difference -= 2.0 * PI; } else if difference < -PI { difference += 2.0 * PI; }
+            turn = difference + turn;
+            previous = step.angle;
+        }
+        if sample < n { tracer.trace_edge(sample, turn); }
+    }
+    turn
+}
+
+impl ImageKernel {
+    pub fn new(width: usize, height: usize, bgra: Vec<u8>, node_count: usize, regions: Vec<KernelRegion>, colors: Vec<f32>) -> Self {
+        ImageKernel { node_count, width, height, regions, bgra, colors, flags: vec![0; width * height], invalid: BTreeSet::new(),
+            scratch: PixelFragmentScratch::new(), records: Vec::new(), lists: Vec::new(), backgrounds: Vec::new(), pixel_energies: Vec::new(), touched_pixels: Vec::new(), trace_scratch: Vec::new(), energy: 0.0 }
     }
 
     fn insert_corner(&mut self, first: usize, following: usize, column: usize, row: usize, position: i64) -> usize {
@@ -265,24 +359,52 @@ impl ImageKernel {
         for &pixel in &self.touched_pixels { self.lists[pixel] = List { head: NONE, tail: NONE }; }
         self.touched_pixels.clear();
         self.lists.resize(self.width * self.height, List { head: NONE, tail: NONE });
-        for region in 0..self.regions.len() {
-            let contour = self.regions[region].contour.clone();
-            let n = contour.len();
-            let mut previous = contour_angle_step(positions[contour[1] * 2 + 1] - positions[contour[0] * 2 + 1],
-                positions[contour[1] * 2] - positions[contour[0] * 2], 0.0).angle;
-            let mut turn = 0.0;
-            for sample in 0..=n {
-                if sample > 0 {
-                    let (first, last) = (contour[sample % n] * 2, contour[(sample + 1) % n] * 2);
-                    let step = contour_angle_step(positions[last + 1] - positions[first + 1], positions[last] - positions[first], previous);
-                    let mut difference = step.difference;
-                    if difference > PI { difference -= 2.0 * PI; } else if difference < -PI { difference += 2.0 * PI; }
-                    turn = difference + turn;
-                    previous = step.angle;
+        let (width, height) = (self.width as f64, self.height as f64);
+        if crate::parallel::threads() == 1 {
+            // A single usable CPU: every region appends straight into the kernel,
+            // which is exactly the cost this stage had before it could run on
+            // worker threads.
+            let mut records = std::mem::take(&mut self.records);
+            let mut touched = std::mem::take(&mut self.touched_pixels);
+            {
+                let mut sink = KernelRecords { records: &mut records, lists: &mut self.lists, touched: &mut touched };
+                for (region, model) in self.regions.iter().enumerate() {
+                    let turn = trace_region_into(&mut sink, model, width, height, positions, region);
+                    if (turn - 2.0 * PI).abs() > 0.001 { self.invalid.insert(region); }
                 }
-                if sample < n { self.trace_edge(positions, region, sample, turn); }
             }
-            if (turn - 2.0 * PI).abs() > 0.001 { self.invalid.insert(region); }
+            self.records = records;
+            self.touched_pixels = touched;
+        } else {
+            // Regions are independent while tracing, so they run on the worker
+            // threads into per-region buffers the kernel keeps between
+            // evaluations; the merge rebuilds the shared record vector and the
+            // per-pixel lists in the region order the sequential pass appended
+            // them in.
+            let mut scratch = std::mem::take(&mut self.trace_scratch);
+            scratch.resize_with(self.regions.len(), TraceScratch::default);
+            let turns = crate::parallel::map_pair(&self.regions, &mut scratch, |region, model, buffer| {
+                buffer.reset();
+                trace_region_into(buffer, model, width, height, positions, region)
+            });
+            for (region, trace) in scratch.iter().enumerate() {
+                // A run's records carry no link yet: `append` is the only code
+                // that writes `next`, and it writes it from `KernelRecords`, so
+                // the run is copied across as one block.
+                let base = self.records.len();
+                self.records.extend_from_slice(&trace.records);
+                for (offset, &pixel) in trace.pixels.iter().enumerate() {
+                    let id = base + offset;
+                    let list = &mut self.lists[pixel];
+                    match list.tail {
+                        NONE => { list.head = id; self.touched_pixels.push(pixel); }
+                        tail => self.records[tail].next = id,
+                    }
+                    list.tail = id;
+                }
+                if (turns[region] - 2.0 * PI).abs() > 0.001 { self.invalid.insert(region); }
+            }
+            self.trace_scratch = scratch;
         }
         // Keep clipping and gradient additions in the original row-major order.
         self.touched_pixels.sort_unstable();

@@ -1,4 +1,4 @@
-> **Fork edition v0.1.2 — OpenVector from a phone, without a computer**
+> **Fork edition v0.2.0 — OpenVector from a phone, without a computer**
 >
 > Turning a picture into a vector usually takes a desktop: a file, an installed app, a canvas. The
 > people who need it most have neither — they have a phone and a photo: a printed logo, a shop
@@ -6,15 +6,23 @@
 > **mobile AI assistant**; the assistant runs OpenVector on its own server and sends back a
 > finished vector — SVG, PDF, EPS, AI, DXF or PNG — ready to forward, print or cut.
 >
-> **Added in v0.1.2:**
+> **Added in v0.2.0:**
 >
-> - [**AGENT_SETUP.md**](AGENT_SETUP.md) — the install-and-verify path the assistant follows:
->   tested commands, which output format fits which messenger, and the time, file-size and error
->   limits to know before a result is promised.
-> - **Daily sync with upstream** (`.github/workflows/sync-upstream.yml`), so the tracing engine
->   stays current without anyone watching it.
+> - **Multithreaded tracing.** The engine's contour-edge pass now runs on a worker pool sized to
+>   the host, and the result is merged back in the original order, so every export stays
+>   byte-identical to v0.1.2 while the dominant stage gets up to ~1.5× faster on two cores and
+>   more on a bigger server. A host with a single usable CPU keeps the sequential path with no
+>   overhead; `OPENVECTOR_THREADS` caps the pool.
+> - [**AGENT_SETUP.md**](AGENT_SETUP.md) now states the [system requirements](AGENT_SETUP.md#system-requirements)
+>   (1 vCPU / 512 MB minimum, 4+ vCPU / 2 GB recommended) and how to build v0.2.0 from source.
+> - Full history in [**CHANGELOG.md**](CHANGELOG.md).
 >
-> Application code and licensing ([AGPL-3.0](LICENSE)) are unchanged.
+> Added in v0.1.2: [**AGENT_SETUP.md**](AGENT_SETUP.md) — the install-and-verify path the assistant
+> follows, with tested commands, which output format fits which messenger, and the time, file-size
+> and error limits to know before a result is promised.
+>
+> The engine ships under the same licence ([AGPL-3.0](LICENSE)); v0.2.0 changes only how the native
+> engine schedules its work.
 
 ---
 

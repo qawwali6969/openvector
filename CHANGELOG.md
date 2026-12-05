@@ -4,6 +4,38 @@ Notable changes to OpenVector follow [Keep a Changelog](https://keepachangelog.c
 Versions use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Dates are the GitHub release publication dates in UTC.
 
+Fork editions are numbered on their own line — **v0.1.2** and **v0.2.0** — and sit above the
+upstream releases they build on. The upstream entries below are unchanged.
+
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- Trace contour edges on a worker pool that sizes itself to the host (`available_parallelism`),
+  so a phone assistant's server, a laptop and a shared build box each get the right number of
+  threads without configuration. Limit it with `OPENVECTOR_THREADS` (or `RAYON_NUM_THREADS`);
+  a host with one usable CPU, and every WASI build, keeps the sequential path with no pool and
+  no scheduling overhead.
+- [AGENT_SETUP.md](AGENT_SETUP.md) now states the system requirements (1 vCPU / 512 MB minimum,
+  4+ vCPU / 2 GB for full multithreaded speed), how to cap threads, and how to build v0.2.0.
+
+### Changed
+
+- The image-measurement kernel traces each region's contour on its own and merges the runs back in
+  region order, which is where smoothing spends most of its time (24 s of 38 s on the 600 px
+  ornament). Merging in region order keeps records, per-pixel lists and touched-pixel order
+  identical, so the exported SVG is byte-for-byte what v0.1.2 produced.
+- Measured on 2 vCPU: ornament 600 px 38.9 s → 29.4 s, patent drawing 512 px 54.9 s → 37.0 s,
+  the mini-app's 280 px subpixel path 20.1 s → 15.4 s. Single-thread runs time the same as
+  v0.1.2, and every benchmark image exports an identical file.
+
+## [0.1.2] - 2026-12-05
+
+### Added
+
+- Fork edition: a header on the README that frames the engine as vectorisation from a phone.
+- [AGENT_SETUP.md](AGENT_SETUP.md) for chat-based AI assistants.
+
 ## [Unreleased]
 
 ## [0.1.8] - 2026-12-01
