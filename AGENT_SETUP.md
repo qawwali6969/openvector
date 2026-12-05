@@ -1,8 +1,9 @@
-# Agent setup: tracing images from a chat
+# Agent setup: tracing images from a phone
 
-This guide is for an **AI assistant that lives in a chat** (phone or messaging host) and has to turn
-an image the user just sent into vector artwork — an SVG logo, a PDF for print, an AI/EPS file for a
-designer, a DXF for a cutting machine, or a cleaned-up PNG.
+This guide is for a **mobile AI assistant**: the assistant runs on a server, the person on the other
+side has only a phone, and the image arrives as a photo in a chat. The assistant turns it into
+vector artwork — an SVG logo, a PDF for print, an AI/EPS file for a designer, a DXF for a cutting
+machine, or a cleaned-up PNG — and sends it back, so nobody needs a computer or a design app.
 
 It covers only the path that works without any user interface: the `openvector` command-line tool,
 installed from npm, driven from a shell. No desktop app, no browser, no MCP server, no account.
