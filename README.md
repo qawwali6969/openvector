@@ -1,8 +1,12 @@
-> **Fork notice**
+> **Fork edition v0.1.2**
 >
-> This is a fork of [**Microck/openvector**](https://github.com/Microck/openvector) — _raster-to-vector conversion in the browser, on the desktop, in the terminal, and in node.js._
-> The code is upstream's, unchanged; this fork adds one thing: [**AGENT_SETUP.md**](AGENT_SETUP.md), a short practical guide for **AI assistants working from a chat** — install the `openvector` CLI, verify it, trace an image the user just sent, and hand back SVG, PDF, EPS, AI, DXF or PNG.
-> Licensed under [AGPL-3.0](LICENSE), as upstream.
+> This edition is tuned for **AI assistants that live in a chat**: installing and verifying the
+> `openvector` CLI, tracing an image the user just sent, and picking an output format (SVG, PDF,
+> EPS, AI, DXF, PNG) that fits the chat it goes back to — with the time, size and error limits
+> written down before anything is promised. Start with [**AGENT_SETUP.md**](AGENT_SETUP.md).
+>
+> Application code and licensing ([AGPL-3.0](LICENSE)) are unchanged; upstream changes are merged
+> in daily by [`.github/workflows/sync-upstream.yml`](.github/workflows/sync-upstream.yml).
 
 ---
 
