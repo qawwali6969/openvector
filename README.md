@@ -1,12 +1,20 @@
-> **Fork edition v0.1.2**
+> **Fork edition v0.1.2 — OpenVector from a phone, without a computer**
 >
-> This edition is tuned for **AI assistants that live in a chat**: installing and verifying the
-> `openvector` CLI, tracing an image the user just sent, and picking an output format (SVG, PDF,
-> EPS, AI, DXF, PNG) that fits the chat it goes back to — with the time, size and error limits
-> written down before anything is promised. Start with [**AGENT_SETUP.md**](AGENT_SETUP.md).
+> Turning a picture into a vector usually takes a desktop: a file, an installed app, a canvas. The
+> people who need it most have neither — they have a phone and a photo: a printed logo, a shop
+> sign, a sketch on paper. This edition makes that path work. You send the photo in a chat to a
+> **mobile AI assistant**; the assistant runs OpenVector on its own server and sends back a
+> finished vector — SVG, PDF, EPS, AI, DXF or PNG — ready to forward, print or cut.
 >
-> Application code and licensing ([AGPL-3.0](LICENSE)) are unchanged; upstream changes are merged
-> in daily by [`.github/workflows/sync-upstream.yml`](.github/workflows/sync-upstream.yml).
+> **Added in v0.1.2:**
+>
+> - [**AGENT_SETUP.md**](AGENT_SETUP.md) — the install-and-verify path the assistant follows:
+>   tested commands, which output format fits which messenger, and the time, file-size and error
+>   limits to know before a result is promised.
+> - **Daily sync with upstream** (`.github/workflows/sync-upstream.yml`), so the tracing engine
+>   stays current without anyone watching it.
+>
+> Application code and licensing ([AGPL-3.0](LICENSE)) are unchanged.
 
 ---
 
