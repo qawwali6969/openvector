@@ -5,8 +5,12 @@ side has only a phone, and the image arrives as a photo in a chat. The assistant
 vector artwork — an SVG logo, a PDF for print, an AI/EPS file for a designer, a DXF for a cutting
 machine, or a cleaned-up PNG — and sends it back, so nobody needs a computer or a design app.
 
-It covers only the path that works without any user interface: the `openvector` command-line tool,
-installed from npm, driven from a shell. No desktop app, no browser, no MCP server, no account.
+An assistant can install OpenVector in two formats, and they are different products: one keeps the
+work in your hands, the other puts a screen in the user's. Ask which one is wanted before you
+install anything — the section below spells out both. Most of this guide is the first of them, the
+`openvector` command-line tool, installed from npm, driven from a shell, with no user interface at
+all: no account, no MCP server, nothing for the user to open. Sections 4–10 — tracing, formats,
+limits, checks, errors — apply to both formats, because a screen only drives this same binary.
 
 Everything below was verified against **openvector 0.1.8** on Linux x64 with Node.js 22.20.0;
 this fork's **v0.2.1** keeps that command surface, adds a hairline mode for line art and keeps the
@@ -17,7 +21,49 @@ this file is the short, practical path to a finished file.
 
 ---
 
-## 0. Short version
+## Choose the format first — ask the user
+
+The two formats do not replace each other. Install only the one the user chose: setting up the chat
+tool for someone who wanted a screen (or the reverse) leaves them with nothing they can open.
+
+| | **Format 1 — in chat, on request** (CLI / headless) | **Format 2 — a screen on the phone** (interactive UI) |
+|---|---|---|
+| The user | sends a photo in the chat and asks for a vector | opens a page on the phone and works the image |
+| You install | the `openvector` binary on your own host | the same binary, behind a small web server and page you write |
+| You hand back | the finished SVG, PDF or PNG | a link the user opens |
+| Settings chosen by | you, from what the user asked for | the user, on the screen |
+| Host stays up | no — one command per image | yes — the page has to stay reachable |
+
+### Format 1 — in chat, on request (CLI / headless)
+
+The assistant installs the `openvector` binary on its own machine and runs it for each image that
+arrives in the chat. Nothing is installed on the user's side and there is no screen: the photo comes
+in, you trace it, check the file and send it back. This is the format the rest of this guide
+covers, from install to a checked output file.
+
+### Format 2 — an interactive app (mini-app, mobile web screen)
+
+The assistant puts a light mobile interface in front of the same native binary — a small Flask or
+Node server plus one HTML/JS page is enough — so the user opens it on the phone and drives the
+conversion: a before/after slider, background removal, the palette (see the colours the trace found,
+hide, replace or add one) and a download menu with SVG, PDF and PNG. Tracing stays inside the
+`openvector` process; the page is a layer over it, not a second engine.
+
+### No UI comes with this repository — ask about the design
+
+The installed package contains no screen, and this edition ships no ready-made interface: the
+desktop application and the browser editor in the repository are desktop tools with file dialogs,
+not a phone screen, and they are not what you set up here. Format 2 is a screen you build.
+
+So the design is the user's decision, not a default. Before building it, ask about the interface in
+plain terms — light or dark, one page or a few, which controls they actually need (many people want
+only the slider, background removal and a download button), and how the file should come back: a
+download in the browser, the share sheet, or the chat. If they have no preference, say so, propose
+one simple mobile-first layout, and show it on their phone before polishing it.
+
+---
+
+## 0. Short version (Format 1)
 
 ```sh
 # 1. install once (needs Node.js 22.19+)

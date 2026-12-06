@@ -29,6 +29,10 @@ the upstream releases they build on. The upstream entries below are unchanged.
 - The previous same-colour outline stroke — every path widened by 0.09375 user units, with no
   backing at all — stays available as the low-level `thinStroke` export option. Stored profiles,
   the desktop application and the captured `svg/pdf/eps/ai/emf` reference exports are unchanged.
+- `AGENT_SETUP.md` and the README header now open with the two formats an assistant can install —
+  tracing in the chat from the CLI, or an interactive mobile screen the assistant builds on top of
+  the same binary — with instructions to ask the user which one is wanted first, and to ask about
+  design because no UI ships in the package.
 
 ### Measured
 
