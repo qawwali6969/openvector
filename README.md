@@ -6,6 +6,12 @@
 > **mobile AI assistant**; the assistant runs OpenVector on its own server and sends back a
 > finished vector — SVG, PDF, EPS, AI, DXF or PNG — ready to forward, print or cut.
 >
+> **Two formats — ask for one first.** An assistant can install it as a chat tool, running the
+> `openvector` binary itself and sending back the finished file, or as a small mobile screen you
+> use yourself, with the before/after slider, background removal, palette and download menu. No
+> ready-made UI is included, so for the screen the assistant asks how you want it to look and
+> builds it. Both are in [**AGENT_SETUP.md**](AGENT_SETUP.md).
+>
 > **Added in v0.2.1:**
 >
 > - **Hairline mode for line art.** `--thin-stroke` now keeps thin ink thin instead of thickening
