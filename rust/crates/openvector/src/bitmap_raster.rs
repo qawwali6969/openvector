@@ -203,7 +203,7 @@ struct FillCollector { fills: Vec<RasterPath> }
 impl VectorWriter for FillCollector {
     type Error = std::convert::Infallible;
     fn accept_color(&mut self, _bgra: &[u8; 4]) -> bool { true }
-    fn begin_shape(&mut self, bgra: &[u8; 4], _has_holes: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, bgra: &[u8; 4], _has_holes: bool, _hairline: Option<f64>) -> Result<(), Self::Error> {
         self.fills.push(RasterPath { color: *bgra, fill_rule: FillRule::EvenOdd, stroke: false, commands: Vec::new() });
         Ok(())
     }
@@ -238,7 +238,7 @@ pub struct BitmapScene<'a> {
 pub fn render_bitmap(scene: &BitmapScene) -> Result<RasterImage, RasterError> {
     let &BitmapScene { geometry, width, height, scale, has_alpha, hidden_regions } = scene;
     if !scale.is_finite() || scale <= 0.0 { return fail("Bitmap scale must be a positive finite number."); }
-    let options = read_vector_output(&VectorOutputInput { layout: Layout::Cutouts, hidden_regions,
+    let options = read_vector_output(&VectorOutputInput { layout: Layout::Cutouts, hairline: false, hidden_regions,
         ..VectorOutputInput::new(geometry, width, height) }, "Bitmap").map_err(|error| RasterError(error.0))?;
     let mut collector = FillCollector { fills: Vec::new() };
     let Ok(()) = walk_vector_output(geometry, &options, &mut collector);

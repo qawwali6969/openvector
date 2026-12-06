@@ -206,11 +206,79 @@ pub trait VectorWriter {
     fn cutout_backing_alpha(&self) -> Option<u8> { None }
     fn begin_group(&mut self, _bgra: &[u8; 4]) -> Result<(), Self::Error> { Ok(()) }
     fn end_group(&mut self, _bgra: &[u8; 4]) -> Result<(), Self::Error> { Ok(()) }
-    fn begin_shape(&mut self, bgra: &[u8; 4], has_holes: bool) -> Result<(), Self::Error>;
+    /// `hairline` is the v0.2.1 fork addition: the estimated stroke width, in
+    /// source pixels, that brings this region's ink up to a visible hairline.
+    /// Writers that have no hairline concept may ignore it.
+    fn begin_shape(&mut self, bgra: &[u8; 4], has_holes: bool, _hairline: Option<f64>) -> Result<(), Self::Error>;
     fn end_shape(&mut self, bgra: &[u8; 4], has_holes: bool) -> Result<(), Self::Error>;
     fn line(&mut self, start: &FitNode, end: &FitNode, start_kind: u8) -> Result<(), Self::Error>;
     /// Oriented points, start kind, then the native direction flag.
     fn cubic(&mut self, points: &[f64; 8], start_kind: u8, backwards: bool) -> Result<(), Self::Error>;
+}
+
+/// A hole narrower than this, in source pixels, is hairline ink. The opaque
+/// backing that hides seams at a hole is itself a filled copy of the hole plus a
+/// sub-pixel antialiased fringe; on a hole this narrow that fringe covers a
+/// visible share of the ink and lightens the neighbouring stroke, while the
+/// seam it hides stays below one pixel.
+pub const HAIRLINE_HOLE_LIMIT: f64 = 6.0;
+
+/// Stroke width cap for a hairline region. The target is one visible pixel of
+/// ink; the cap keeps a half-pixel sliver from being inflated into a fat line.
+pub const HAIRLINE_TARGET_WIDTH: f64 = 0.8;
+pub const HAIRLINE_MAX_STROKE: f64 = 0.3;
+
+/// The stroke, in source pixels, that lifts a thin region's ink back to
+/// [`HAIRLINE_TARGET_WIDTH`]. Wide regions and already-visible ink get `None`,
+/// so a hairline export never thickens the shapes that were fine already.
+pub fn hairline_stroke(ink_width: f64) -> Option<f64> {
+    if !ink_width.is_finite() || ink_width >= HAIRLINE_TARGET_WIDTH {
+        return None;
+    }
+    let deficit = HAIRLINE_TARGET_WIDTH - ink_width;
+    (deficit > 0.0).then(|| deficit.min(HAIRLINE_MAX_STROKE))
+}
+
+/// Mean ink width of a fitted region in source pixels: its pixel area over half
+/// its fitted boundary length. A 1 px line, a 4 px stroke and a solid leaf land
+/// far apart on this measure, and it is independent of palette and layout.
+pub fn region_ink_width(geometry: &FittedGeometry, region: usize) -> f64 {
+    let curves: HashMap<usize, &[f64; 8]> = geometry.cubics.iter().map(|curve| (curve.index, &curve.points)).collect();
+    region_ink_width_with(geometry, &curves, region)
+}
+
+fn region_ink_width_with(geometry: &FittedGeometry, curves: &HashMap<usize, &[f64; 8]>, region: usize) -> f64 {
+    let FittedGeometry { nodes, regions, .. } = geometry;
+    let shape = &regions[region];
+    let contour = &shape.contour;
+    let mut perimeter = 0.0;
+    for edge in &shape.edges {
+        match edge[1] {
+            0 => {
+                let start = &nodes[contour[edge[5] as usize]];
+                let end = &nodes[contour[edge[6] as usize]];
+                perimeter += ((end.x - start.x).powi(2) + (end.y - start.y).powi(2)).sqrt();
+            }
+            _ => {
+                let Some(&points) = curves.get(&(edge[0] as usize)) else { continue };
+                // An eight-segment chord sum tracks a cubic's length closely
+                // enough to classify thin ink and costs nothing at export time.
+                let mut previous = (points[0], points[1]);
+                for step in 1..=8 {
+                    let t = step as f64 / 8.0;
+                    let u = 1.0 - t;
+                    let x = u * u * u * points[0] + 3.0 * u * u * t * points[2] + 3.0 * u * t * t * points[4] + t * t * t * points[6];
+                    let y = u * u * u * points[1] + 3.0 * u * u * t * points[3] + 3.0 * u * t * t * points[5] + t * t * t * points[7];
+                    perimeter += ((x - previous.0).powi(2) + (y - previous.1).powi(2)).sqrt();
+                    previous = (x, y);
+                }
+            }
+        }
+    }
+    if perimeter <= 0.0 || shape.pixel_count <= 0 {
+        return f64::INFINITY;
+    }
+    2.0 * f64::from(shape.pixel_count) / perimeter
 }
 
 /// Walk native exporter order without moving shared geometry. Start kinds are
@@ -241,6 +309,13 @@ pub fn walk_vector_output<W: VectorWriter>(geometry: &FittedGeometry, options: &
         Ok(())
     };
     let shape_mode = options.shape_mode;
+    // Estimated ink width of every region, in source pixels; only hairline
+    // mode needs it, and every other mode must keep its exact byte output.
+    let hairline_widths: Vec<f64> = if options.hairline {
+        (0..regions.len()).map(|region| region_ink_width_with(geometry, &curves, region)).collect()
+    } else {
+        Vec::new()
+    };
     let mut previous_phase = -1;
     if shape_mode != 0
         && let Some(opaque_alpha) = writer.cutout_backing_alpha()
@@ -279,12 +354,20 @@ pub fn walk_vector_output<W: VectorWriter>(geometry: &FittedGeometry, options: &
                 if !opaque {
                     continue;
                 }
+                // v0.2.1 hairline mode: an opaque backing under a hairline hole
+                // paints a second, lighter copy of the stroke and smears it.
+                // Leaving the hole open keeps the stroke single-weight.
+                if options.hairline
+                    && path.iter().any(|&(child, _)| hairline_widths[child] < HAIRLINE_HOLE_LIMIT)
+                {
+                    continue;
+                }
                 // The backing fills the inside of the hole. Use its boundary
                 // colors so it doesn't introduce the surrounding color there.
                 let count = path.len() as u64;
                 let [blue, green, red] = sums.map(|sum| ((sum + count / 2) / count) as u8);
                 let color = [blue, green, red, 255];
-                writer.begin_shape(&color, false)?;
+                writer.begin_shape(&color, false, None)?;
                 emit_hole(writer, path)?;
                 writer.end_shape(&color, false)?;
             }
@@ -304,7 +387,8 @@ pub fn walk_vector_output<W: VectorWriter>(geometry: &FittedGeometry, options: &
         if shape_mode == 2 && (flag == 0 || flag == 2) { writer.begin_group(&shape.bgra)?; }
         if is_output_region_visible(options.hidden_size, &options.hidden_words, region) {
             let has_holes = shape_mode != 0 && !holes[region].is_empty();
-            writer.begin_shape(&shape.bgra, has_holes)?;
+            let hairline = if options.hairline { hairline_stroke(hairline_widths[region]) } else { None };
+            writer.begin_shape(&shape.bgra, has_holes, hairline)?;
             for (index, edge) in shape.edges.iter().enumerate() {
                 emit_edge(writer, region, edge, false, if index == 0 { START_OUTER } else { START_CONTINUE })?;
             }
@@ -340,6 +424,9 @@ pub struct VectorOutputInput<'a> {
     pub output_size: Option<(i64, i64)>,
     pub layout: Layout,
     pub thin_stroke: bool,
+    /// Fork addition (v0.2.1): keep thin ink at a visible hairline, stroke only
+    /// thin regions and leave hairline holes open. Off keeps v0.2.0 bytes.
+    pub hairline: bool,
     pub hidden_regions: &'a [i64],
 }
 
@@ -347,7 +434,7 @@ impl<'a> VectorOutputInput<'a> {
     /// Defaults: stacked layout, no thin stroke, nothing hidden.
     pub fn new(geometry: &'a FittedGeometry, width: i64, height: i64) -> Self {
         VectorOutputInput { geometry, width, height, output_size: None, layout: Layout::Stacked, thin_stroke: false,
-            hidden_regions: &[] }
+            hairline: false, hidden_regions: &[] }
     }
 }
 
@@ -360,6 +447,7 @@ pub struct VectorOutputOptions {
     pub output_height: i32,
     pub shape_mode: u8,
     pub thin_stroke: bool,
+    pub hairline: bool,
     pub hidden_size: usize,
     pub hidden_words: Vec<u32>,
 }
@@ -419,7 +507,8 @@ pub fn read_vector_output(input: &VectorOutputInput, format: &str) -> Result<Vec
     let mut hidden_words = vec![0u32; hidden_size.div_ceil(32)];
     for &region in input.hidden_regions { hidden_words[region as usize >> 5] |= 1 << (region & 31); }
     Ok(VectorOutputOptions { width: input.width as i32, height: input.height as i32, output_width: output_width as i32,
-        output_height: output_height as i32, shape_mode, thin_stroke: input.thin_stroke, hidden_size, hidden_words })
+        output_height: output_height as i32, shape_mode, thin_stroke: input.thin_stroke, hairline: input.hairline,
+        hidden_size, hidden_words })
 }
 
 fn bit_length(value: &BigInt) -> i64 { value.magnitude().bits() as i64 }
@@ -598,5 +687,56 @@ impl ScaledOutputFormatter {
             let value = (byte as f64 * (1.0f64 / 255.0) as f32 as f64) as f32 as f64;
             if fixed { stream_fixed_decimal(value, 3) } else { general_rgb_decimal(value) }
         }).clone()
+    }
+}
+
+#[cfg(test)]
+mod hairline_tests {
+    use super::*;
+    use crate::contour_fitting::{FitRegion, FittedGeometry};
+
+    /// A hairline is lifted only when its own ink is sub-pixel; visible ink and
+    /// wide shapes get no stroke, so hairline mode never thickens them.
+    #[test]
+    fn hairline_stroke_lifts_only_subpixel_ink() {
+        assert_eq!(hairline_stroke(0.25), Some(0.3));
+        assert_eq!(hairline_stroke(0.4), Some(0.3));
+        let narrow = hairline_stroke(0.7).unwrap();
+        assert!((narrow - 0.1).abs() < 1e-9, "{narrow}");
+        assert_eq!(hairline_stroke(HAIRLINE_TARGET_WIDTH), None);
+        assert_eq!(hairline_stroke(2.0), None);
+        assert_eq!(hairline_stroke(f64::INFINITY), None);
+        assert_eq!(hairline_stroke(f64::NAN), None);
+    }
+
+    /// Mean ink width separates a one-pixel line from a solid block drawn with
+    /// the same node count, which is what hairline decisions key on.
+    fn rectangle(width: f64, height: f64, pixels: i32) -> FittedGeometry {
+        let nodes = [(0.0, 0.0), (width, 0.0), (width, height), (0.0, height)]
+            .map(|(x, y)| FitNode { x, y, kind: 0, cubic: -1 }).to_vec();
+        FittedGeometry {
+            cubic_storage_slots: 0,
+            cubics: vec![],
+            nodes,
+            regions: vec![FitRegion {
+                bgra: [0, 0, 0, 255], pixel_count: pixels, color_index: 0, parent: -1,
+                contour: (0..4).collect(), boundary: vec![],
+                edges: (0..4).map(|index| {
+                    let next = (index + 1) % 4;
+                    [index as i64, 0, -1, index as i64, next as i64, index as i64, next as i64]
+                }).collect(),
+            }],
+        }
+    }
+
+    #[test]
+    fn region_ink_width_reads_a_line_and_a_block_apart() {
+        let line = rectangle(12.0, 1.0, 12);
+        assert!((region_ink_width(&line, 0) - 24.0 / 26.0).abs() < 1e-9);
+        let block = rectangle(12.0, 12.0, 144);
+        assert!((region_ink_width(&block, 0) - 6.0).abs() < 1e-9);
+        assert_eq!(hairline_stroke(region_ink_width(&line, 0)), None);
+        let thin = rectangle(12.0, 0.5, 6);
+        assert!(hairline_stroke(region_ink_width(&thin, 0)).is_some());
     }
 }

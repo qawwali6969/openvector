@@ -39,7 +39,7 @@ openvector vectorize logo.png --output logo-baseline.svg
 
 Prefer `--output` over shell redirection for normal conversion. It checks collisions before writing. Shell `>` can truncate an existing file or the source before openvector starts. Replace a result with `--force` only when replacement is within the user's requested scope. Keep outputs, input images, edit plans, profiles and recent-settings files at distinct paths; create required destination folders first.
 
-Evaluate the baseline before changing controls. Judge visible edges, holes, color fidelity, unwanted speckles, background and editable path complexity. Render SVG/PDF with an available renderer and compare at the intended size. For an approximate raster preview, rerun the same input and tracing controls with `--output preview.png`; this is another trace, not rendering the saved SVG. Use the actual SVG renderer when reviewing layout or thin-stroke effects.
+Evaluate the baseline before changing controls. Judge visible edges, holes, color fidelity, unwanted speckles, background and editable path complexity. Render SVG/PDF with an available renderer and compare at the intended size. For an approximate raster preview, rerun the same input and tracing controls with `--output preview.png`; this is another trace, not rendering the saved SVG. Use the actual SVG renderer when reviewing layout or thin-stroke effects. On ornament, engraving or line-drawing sources, compare a `--thin-stroke` run with the default: hairline mode keeps thin holes open and lifts sub-pixel ink, and it must not thicken wide shapes.
 
 Use a small number of labeled variants; change one control group at a time:
 
@@ -61,7 +61,7 @@ Use the exact enum meanings, ranges, and processing order in [edits and tuning](
 - An edit `settings` patch selects controls; it does not run them. After segmentation changes, process smoothing and fitting. After tools change pixels, explicitly `finish` before background work. A final implicit refit uses the document's last committed controls, so do not rely on an unprocessed patch.
 - SVG dimensions are points: 48 pt renders as 64 CSS px at 96 DPI. Set display CSS dimensions for web use without changing its viewBox. Decide physical output dimensions explicitly for print.
 - PNG bitmap output preserves alpha. Non-PNG output may need `--flatten`; this acknowledges transparency loss, not an instruction to discover or remove a background. Raster exports redraw fitted paths.
-- Low-level `export-*` defaults to `stacked`, unlike high-level conversion. Set `layout` explicitly when matching an existing result. `--thin-stroke` can change fine lines and holes; inspect the rendered result.
+- Low-level `export-*` defaults to `stacked`, unlike high-level conversion. Set `layout` explicitly when matching an existing result. `--thin-stroke` selects the v0.2.1 hairline mode and can change fine lines and holes; inspect the rendered result.
 - Headless `vectorize --format emf` cannot supply display metrics. Use `export-emf` with explicit, meaningful `referenceDevice` measurements.
 
 ## Reuse fitted geometry

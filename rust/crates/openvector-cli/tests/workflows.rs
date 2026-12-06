@@ -159,3 +159,34 @@ fn batch_real_failures_duplicates_overwrite_and_cancel(){
 fn help_and_numeric_stdin_contract(){let directory=Directory::new();let root=&directory.0;for args in [vec!["--help"],vec!["vectorize","--bogus","--help"],vec!["help","profiles"],vec!["batch","--help"],vec!["--version"]]{success(&invoke(root,&args,None));}
     let output=invoke(root,&["fill","-","0","2"],Some(br#"{"width":2,"height":2,"segments":[0,1,0,1]}"#));success(&output);assert_eq!(serde_json::from_slice::<Value>(&output.stdout).unwrap(),json!({"width":2,"height":2,"segments":[2,1,2,1]}));
     failure(&invoke(root,&["fill","-","+1","2"],Some(br#"{"width":2,"height":2,"segments":[0,1,0,1]}"#)),"seed must be an integer");}
+/// A 16 px square of black ink with a white 2 px slit: the slit is a hairline
+/// hole, so `--thin-stroke` (v0.2.1 hairline mode) leaves its opaque backing
+/// open instead of painting a lighter copy of the stroke beside it.
+fn slit_bitmap()->Vec<u8>{
+    const W:usize=16;const H:usize=16;let stride=(W*3+3)&!3;let mut data=vec![0u8;stride*H];
+    for y in 0..H{for x in 0..W{
+        let white=x==7||x==8||x<2||x>13||y<2||y>13;
+        let base=y*stride+x*3;data[base]=if white{255}else{0};data[base+1]=data[base];data[base+2]=data[base];
+    }}
+    let size=14+40+data.len();let mut bmp=Vec::with_capacity(size);
+    bmp.extend(b"BM");bmp.extend((size as u32).to_le_bytes());bmp.extend([0,0,0,0]);bmp.extend(54u32.to_le_bytes());
+    bmp.extend(40u32.to_le_bytes());bmp.extend((W as i32).to_le_bytes());bmp.extend((H as i32).to_le_bytes());
+    bmp.extend(1u16.to_le_bytes());bmp.extend(24u16.to_le_bytes());bmp.extend(0u32.to_le_bytes());
+    bmp.extend((data.len() as u32).to_le_bytes());bmp.extend(2835i32.to_le_bytes());bmp.extend(2835i32.to_le_bytes());
+    bmp.extend(0u32.to_le_bytes());bmp.extend(0u32.to_le_bytes());bmp.extend(data);bmp
+}
+#[test]
+fn thin_stroke_selects_the_hairline_export(){
+    let directory=Directory::new();let root=&directory.0;std::fs::write(root.join("slit.bmp"),slit_bitmap()).unwrap();
+    let paths=|output:&Output|String::from_utf8_lossy(&output.stdout).matches("<path ").count();
+    let plain=invoke(root,&["vectorize","slit.bmp"],None);success(&plain);
+    let hairline=invoke(root,&["vectorize","slit.bmp","--thin-stroke"],None);success(&hairline);
+    // Three regions, two of them hole backings by default; hairline keeps the
+    // hole open rather than adding a second copy of the thin white ink.
+    assert_eq!(paths(&plain),5);
+    assert_eq!(paths(&hairline),3);
+    assert!(!String::from_utf8_lossy(&hairline.stdout).contains("stroke-width"));
+    // The legacy same-color outline stays reachable as a low-level option.
+    let legacy=invoke(root,&["export-svg","-"],None);
+    assert_eq!(legacy.status.code(),Some(1));
+}

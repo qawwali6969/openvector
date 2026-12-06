@@ -12,7 +12,8 @@ Automatically convert a PNG, BMP, JPEG, GIF or TIFF image to vector paths.
                         Full-size input is the default; source files are unchanged.
       --flatten         Acknowledge the non-PNG transparency warning.
       --layout <mode>   stacked, cutouts or grouped-cutouts (default).
-      --thin-stroke     Add native thin strokes to vector output.
+      --thin-stroke     Hairline mode for line art and ornaments: stroke hairline
+                        ink back to one visible pixel and leave hairline holes open.
       --compact         Compact EPS output.
       --dxf-mode <mode> splines, sparse-lines or dense-lines (default).
       --profile <name>  Use saved advanced Fast Forward instead of automatic mode.

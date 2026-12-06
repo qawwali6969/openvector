@@ -4,8 +4,54 @@ Notable changes to OpenVector follow [Keep a Changelog](https://keepachangelog.c
 Versions use [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Dates are the GitHub release publication dates in UTC.
 
-Fork editions are numbered on their own line — **v0.1.2** and **v0.2.0** — and sit above the
-upstream releases they build on. The upstream entries below are unchanged.
+Fork editions are numbered on their own line — **v0.1.2**, **v0.2.0** and **v0.2.1** — and sit above
+the upstream releases they build on. The upstream entries below are unchanged.
+
+## [0.2.1] - 2026-12-06
+
+### Added
+
+- Hairline mode for line art, ornaments and drawings, selected with `--thin-stroke` (or
+  `"hairline": true` in the export options of `save_vector_file` and `export-svg`). The exporter
+  estimates every region's mean ink width from its fitted area and boundary length. When the ink
+  inside a hole is narrower than six source pixels, the export leaves that hole open instead of
+  painting the opaque backing that suppresses seams there: on hairline artwork that backing lays a
+  second, lighter copy of the stroke beside the real one, diluting the ink. Ink below 0.8 px is
+  stroked up to one visible pixel with a round join, and nothing wider than that is touched.
+- `AGENT_SETUP.md` now documents the mode and when to reach for it; the guide, the CLI help and
+  `skills/openvector/references/cli.md` list it among the vector-output flags.
+
+### Changed
+
+- `--thin-stroke` selects that hairline mode. The mode adds no stroke and no backing change to
+  regions that are not hairline, so thick artwork exports byte-identically: a 256 px logo and a
+  256 px illustration come out exactly as before.
+- The previous same-colour outline stroke — every path widened by 0.09375 user units, with no
+  backing at all — stays available as the low-level `thinStroke` export option. Stored profiles,
+  the desktop application and the captured `svg/pdf/eps/ai/emf` reference exports are unchanged.
+
+### Measured
+
+Rendered with Skia (the Chromium rasterizer) at the source size and scored against that source,
+2 vCPU, same tracing settings; ΔE00 is the CIEDE2000 mean, SSIM uses the luminance channel.
+
+| Input | ΔE00 | SSIM | paths | KB | Time |
+|---|---:|---:|---:|---:|---:|
+| ornament 280 px, default | 2.226 | 0.9539 | 214 | 149.2 | 10.3 s |
+| ornament 280 px, `--thin-stroke` | **1.788** | **0.9623** | 127 | **111.3** | 10.7 s |
+| ornament 600 px, default | 0.909 | 0.9822 | 196 | 209.7 | 27.8 s |
+| ornament 600 px, `--thin-stroke` | **0.880** | **0.9838** | 125 | **174.1** | 28.4 s |
+| ornament 1206 px, default | 0.867 | 0.9698 | 223 | 301.2 | 50.3 s |
+| ornament 1206 px, `--thin-stroke` | **0.849** | **0.9708** | 177 | **275.4** | 49.5 s |
+| patent drawing 512 px, default | 2.406 | 0.9586 | 673 | 340.8 | 40.6 s |
+| patent drawing 512 px, `--thin-stroke` | **1.963** | **0.9644** | 457 | **265.1** | 40.2 s |
+| icon 48 px, default | 0.852 | 0.9887 | 11 | 3.2 | 0.19 s |
+| icon 48 px, `--thin-stroke` | **0.794** | **0.9901** | 9 | **2.8** | 0.19 s |
+| logo 256 px, `--thin-stroke` | 0.106 | 0.9971 | 11 | 5.1 | 1.3 s (byte-identical) |
+| photo 512 px, `--thin-stroke` | 1.782 | 0.7670 | 149 | 144.1 | 1.3 s (within noise) |
+
+The visuals were checked as PNG renders at 1× and 4×: strokes stay single-weight, hairline gaps
+stay open, and the hollow interiors that lost their edge to the backing now keep it.
 
 ## [0.2.0] - 2026-12-06
 
