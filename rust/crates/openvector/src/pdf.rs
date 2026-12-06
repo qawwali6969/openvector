@@ -62,7 +62,7 @@ impl VectorWriter for PdfWriter<'_> {
     fn progress(&mut self, percent: i32) -> Result<(), Self::Error> { self.output.progress(percent) }
     fn accept_color(&mut self, color: &[u8; 4]) -> bool { color[3] > 10 }
     fn end_group(&mut self, _: &[u8; 4]) -> Result<(), Self::Error> { self.paint() }
-    fn begin_shape(&mut self, color: &[u8; 4], _: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, color: &[u8; 4], _: bool, _hairline: Option<f64>) -> Result<(), Self::Error> {
         let rgb = format!("{} {} {}", self.formatter.component(color[2]), self.formatter.component(color[1]), self.formatter.component(color[0]));
         self.write(&format!("{rgb} RG\n{rgb} rg\n"))?;
         if color[3] != self.alpha { self.alpha = color[3]; self.used_alpha[self.alpha as usize] = true; self.write(&format!("/Vmt{} gs\n", self.alpha))?; }

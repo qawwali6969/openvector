@@ -9,7 +9,7 @@ Convert multiple images with shared basic or advanced settings and one export fo
       --profile <name>          Apply saved advanced settings after --settings.
       --profiles-file <path>    Explicit profile storage (required with --profile).
       --layout <mode>           stacked, cutouts or grouped-cutouts (default).
-      --thin-stroke             Add the original thin shape outlines.
+      --thin-stroke             Hairline mode for line art and ornaments.
       --compact                Use compact EPS operators.
       --dxf-mode <mode>         splines, sparse-lines or dense-lines (default).
       --overwrite <decision>    skip (default), replace or cancel existing outputs.

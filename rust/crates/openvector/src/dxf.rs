@@ -65,7 +65,7 @@ impl VectorWriter for DxfWriter<'_> {
     type Error = VectorOutputError;
     fn progress(&mut self, percent: i32) -> Result<(), Self::Error> { self.output.progress(percent) }
     fn accept_color(&mut self, color: &[u8; 4]) -> bool { color[3] > 50 }
-    fn begin_shape(&mut self, color: &[u8; 4], _: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, color: &[u8; 4], _: bool, _hairline: Option<f64>) -> Result<(), Self::Error> {
         self.layer = if self.options.shape_mode == 2 { color_name(color) } else {
             let name = format!("shape{:0width$}", self.shape_index, width = self.shape_width); self.shape_index += 1; name
         }; Ok(())

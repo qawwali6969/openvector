@@ -262,7 +262,7 @@ impl ImageDocument{
         self.begin_task();
         let hidden:Vec<i64>=self.background.snapshot().hidden_regions.iter().map(|v|*v as i64).collect();
         let geometry=self.presentation_geometry().ok_or("Document export needs completed fitted geometry.")?.into_owned();
-        let vector=crate::vector_output::VectorOutputInput{geometry:&geometry,width:self.state.source.width as i64,height:self.state.source.height as i64,output_size:environment.output_size,layout:options.layout,thin_stroke:options.thin_stroke,hidden_regions:&hidden};
+        let vector=crate::vector_output::VectorOutputInput{geometry:&geometry,width:self.state.source.width as i64,height:self.state.source.height as i64,output_size:environment.output_size,layout:options.layout,thin_stroke:options.thin_stroke,hairline:options.hairline,hidden_regions:&hidden};
         let mut input=crate::vector_file::VectorFileInput::new(vector);
         input.eps.compact=options.compact;
         input.eps.creation_date=environment.creation_date.clone();

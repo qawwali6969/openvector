@@ -44,11 +44,16 @@ impl VectorWriter for SvgWriter<'_> {
     fn end_group(&mut self, _: &[u8; 4]) -> Result<(), Self::Error> {
         self.output.write("\n", true)?; self.output.write("</g>", false)
     }
-    fn begin_shape(&mut self, color: &[u8; 4], _: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, color: &[u8; 4], _: bool, hairline: Option<f64>) -> Result<(), Self::Error> {
         self.output.write("\n", true)?;
         let rgb = rgb(color);
         self.output.write(&format!("<path fill=\"#{rgb}\""), false)?;
-        if self.thin { self.output.write(&format!(" stroke=\"#{rgb}\" stroke-width=\"0.09375\""), false)?; }
+        // v0.2.1 hairline mode strokes only regions whose ink is thinner than a
+        // visible hairline, so wide shapes never gain a halo.
+        if let Some(width) = hairline.filter(|_| !self.thin) {
+            self.output.write(&format!(" stroke=\"#{rgb}\" stroke-width=\"{}\" stroke-linejoin=\"round\"",
+                fixed_decimal(width, 3)), false)?;
+        } else if self.thin { self.output.write(&format!(" stroke=\"#{rgb}\" stroke-width=\"0.09375\""), false)?; }
         let opacity = if color[3] >= OPAQUE_ALPHA { "1.00".into() } else { fixed_decimal(color[3] as f64 * (1.0 / 255.0), 2) };
         self.output.write(&format!(" opacity=\"{opacity}\" d=\""), false)
     }
@@ -107,5 +112,54 @@ mod tests {
         assert_eq!(render(&geometry, &[2]).matches("<path ").count(), 2);
         geometry.regions[2].bgra[3] = 128;
         assert_eq!(render(&geometry, &[]).matches("<path ").count(), 3);
+    }
+
+    /// v0.2.1 hairline mode: an opaque backing under a hairline hole paints a
+    /// second copy of the thin ink beside the stroke, so it is left open. The
+    /// same shape is stroked up to a visible hairline only when its own ink is
+    /// below that width; a wider hole keeps its seam-suppressing backing.
+    #[test]
+    fn hairline_leaves_thin_holes_open_and_strokes_only_thin_ink() {
+        let mut geometry = FittedGeometry {
+            cubic_storage_slots: 0,
+            cubics: vec![],
+            nodes: vec![],
+            regions: vec![],
+        };
+        for (layer, (bgra, pixels)) in [
+            ([0, 0, 255, 255], 144),
+            ([0, 255, 0, 255], 100),
+            ([255, 0, 0, 255], 2),
+        ].into_iter().enumerate() {
+            let lo = layer as f64 * 2.0;
+            let hi = 12.0 - lo;
+            let base = geometry.nodes.len();
+            geometry.nodes.extend([(lo, lo), (hi, lo), (hi, hi), (lo, hi)].map(|(x, y)| {
+                FitNode { x, y, kind: 0, cubic: -1 }
+            }));
+            let parent = layer as i32 - 1;
+            geometry.regions.push(FitRegion {
+                bgra, pixel_count: pixels, color_index: layer as i32, parent,
+                contour: (base..base + 4).collect(),
+                boundary: vec![],
+                edges: (0..4).map(|index| {
+                    let next = (index + 1) % 4;
+                    [index as i64, 0, parent as i64, (base + index) as i64, (base + next) as i64, index as i64, next as i64]
+                }).collect(),
+            });
+        }
+        fn render(geometry: &FittedGeometry, hairline: bool) -> String {
+            let mut input = VectorOutputInput::new(geometry, 12, 12);
+            input.layout = Layout::Cutouts;
+            input.hairline = hairline;
+            export_svg(&input).unwrap()
+        }
+        let plain = render(&geometry, false);
+        assert_eq!(plain.matches("<path ").count(), 5);
+        assert!(!plain.contains("stroke-width"));
+        let hairline = render(&geometry, true);
+        assert_eq!(hairline.matches("<path ").count(), 4, "{hairline}");
+        assert_eq!(hairline.matches("stroke-width=\"0.300\"").count(), 1, "{hairline}");
+        assert!(hairline.contains("stroke-linejoin=\"round\""));
     }
 }

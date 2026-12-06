@@ -465,8 +465,9 @@ It writes SVG, EPS, PDF, AI, DXF or EMF vectors, or BMP, JPEG, PNG or TIFF
 bitmaps rendered from the fitted paths. The output suffix selects the format,
 `--format` overrides it, and standard output defaults to SVG. Vector output
 accepts `--layout` (`grouped-cutouts` by default, `cutouts` or `stacked`),
-`--thin-stroke`, `--compact` for EPS and `--dxf-mode` (`dense-lines` by
-default, `sparse-lines` or `splines`). Bitmap output accepts `--scale` and
+`--thin-stroke` (hairline mode for line art: thin holes stay open and sub-pixel
+ink is lifted to one visible pixel), `--compact` for EPS and `--dxf-mode`
+(`dense-lines` by default, `sparse-lines` or `splines`). Bitmap output accepts `--scale` and
 `--flatten`, which acknowledges that a non-PNG format drops transparency; the
 CLI never prompts. EMF output uses the current display's pixel and physical
 dimensions. Without a display, use `export-emf` with explicit
@@ -635,8 +636,8 @@ without `stage`; the command supplies the stage. Weighted palette input
 (`antiAlias: true`) also needs `width` and `height`. When the resolved
 segmentation parameters enable `shadowing`, `segment` and `trace-contours`
 also need a top-level integer `shadowControl`. Export input accepts
-`hiddenRegions`, `layout` (`stacked` by default here), `thinStroke` and an
-optional `outputWidth` and `outputHeight` pair. EPS adds `compact` and
+`hiddenRegions`, `layout` (`stacked` by default here), `thinStroke`, `hairline`
+and an optional `outputWidth` and `outputHeight` pair. EPS adds `compact` and
 `creationDate`, DXF requires the segmentation `palette` and accepts
 `curveMode`, and EMF requires `referenceDevice` with `pixels`, `millimeters`
 and `micrometers` pairs.

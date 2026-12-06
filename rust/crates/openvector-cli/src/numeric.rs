@@ -15,6 +15,7 @@ pub fn export(format:&str,geometry:&FittedGeometry,document:&Value)->Result<Vec<
     let invalid_layout=||format!("{label} layout must be stacked, cutouts or grouped-cutouts; thinStroke must be true or false.");
     if let Some(layout)=document.get("layout"){input.layout=layout.as_str().and_then(openvector::export_options::Layout::parse).ok_or_else(invalid_layout)?;}
     if let Some(thin)=document.get("thinStroke"){input.thin_stroke=thin.as_bool().ok_or_else(invalid_layout)?;}
+    if let Some(hairline)=document.get("hairline"){input.hairline=hairline.as_bool().ok_or_else(invalid_layout)?;}
     let result=match format{
         "svg"=>openvector::svg::export_svg(&input).map(String::into_bytes),
         "eps"=>openvector::eps::export_eps(&input,&openvector::eps::EpsOptions{compact:document.get("compact").map(|v|v.as_bool().ok_or("EPS compact must be true or false; creationDate must be 1..255 printable ASCII characters on one line.")).transpose()?.unwrap_or(false),creation_date:document.get("creationDate").map(|v|v.as_str().map(str::to_owned).ok_or("EPS compact must be true or false; creationDate must be 1..255 printable ASCII characters on one line.")).transpose()?}).map(String::into_bytes),

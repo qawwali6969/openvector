@@ -28,10 +28,10 @@ impl CurveMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ExportOptions { pub layout: Layout, pub thin_stroke: bool, pub compact: bool, pub curve_mode: CurveMode }
+pub struct ExportOptions { pub layout: Layout, pub thin_stroke: bool, pub hairline: bool, pub compact: bool, pub curve_mode: CurveMode }
 
 impl Default for ExportOptions {
-    fn default() -> Self { Self { layout: Layout::GroupedCutouts, thin_stroke: false, compact: false, curve_mode: CurveMode::DenseLines } }
+    fn default() -> Self { Self { layout: Layout::GroupedCutouts, thin_stroke: false, hairline: false, compact: false, curve_mode: CurveMode::DenseLines } }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,22 +42,24 @@ impl std::fmt::Display for ExportOptionsError {
         match self {
             Self::NotObject => f.write_str("Export options must be an object."),
             Self::Unknown(key) => write!(f, "Unknown export option: {key}"),
-            Self::Invalid => f.write_str("Choose a valid layout, thinStroke/compact booleans and DXF curveMode."),
+            Self::Invalid => f.write_str("Choose a valid layout, thinStroke/hairline/compact booleans and DXF curveMode."),
         }
     }
 }
 impl std::error::Error for ExportOptionsError {}
 
-/// Overlay JSON-shaped options (`layout`, `thinStroke`, `compact`,
-/// `curveMode`) on `base`, with the reference's validation and messages.
+/// Overlay JSON-shaped options (`layout`, `thinStroke`, `hairline`,
+/// `compact`, `curveMode`) on `base`, with the reference's validation and messages.
+/// `hairline` is a fork addition (v0.2.1); it has no reference counterpart.
 pub fn read_export_options(input: &Value, base: ExportOptions) -> Result<ExportOptions, ExportOptionsError> {
     let object = input.as_object().ok_or(ExportOptionsError::NotObject)?;
     for key in object.keys() {
-        if !matches!(key.as_str(), "layout" | "thinStroke" | "compact" | "curveMode") { return Err(ExportOptionsError::Unknown(key.clone())); }
+        if !matches!(key.as_str(), "layout" | "thinStroke" | "hairline" | "compact" | "curveMode") { return Err(ExportOptionsError::Unknown(key.clone())); }
     }
     let mut options = base;
     if let Some(value) = object.get("layout") { options.layout = value.as_str().and_then(Layout::parse).ok_or(ExportOptionsError::Invalid)?; }
     if let Some(value) = object.get("thinStroke") { options.thin_stroke = value.as_bool().ok_or(ExportOptionsError::Invalid)?; }
+    if let Some(value) = object.get("hairline") { options.hairline = value.as_bool().ok_or(ExportOptionsError::Invalid)?; }
     if let Some(value) = object.get("compact") { options.compact = value.as_bool().ok_or(ExportOptionsError::Invalid)?; }
     if let Some(value) = object.get("curveMode") { options.curve_mode = value.as_str().and_then(CurveMode::parse).ok_or(ExportOptionsError::Invalid)?; }
     Ok(options)

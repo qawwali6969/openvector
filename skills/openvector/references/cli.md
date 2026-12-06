@@ -36,7 +36,7 @@ Supply exactly one PNG, BMP, JPEG, GIF, or TIFF image, or `-` for binary stdin.
 | `--scale FACTOR` | Bitmap output only; positive finite number, default 1. It scales the rendered vector result. |
 | `--flatten` | Explicitly acknowledge transparency loss for non-PNG bitmap output; rejected for PNG/vector output. |
 | `--layout MODE` | `stacked`, `cutouts`, `grouped-cutouts`; default `grouped-cutouts`. |
-| `--thin-stroke` | Add thin vector strokes; default off. |
+| `--thin-stroke` | Hairline mode for line art (v0.2.1): holes whose ink is under 6 px stay open instead of receiving an opaque backing copy, and sub-pixel ink is stroked to one visible pixel. Wider shapes keep the default output. Default off. |
 | `--compact` | Compact EPS operators; default off. |
 | `--dxf-mode MODE` | `splines`, `sparse-lines`, `dense-lines`; default `dense-lines`. |
 | `--profile NAME --profiles-file PATH` | Replay an exact saved advanced profile instead of automatic conversion. Both options are required together. |
@@ -64,7 +64,7 @@ openvector batch first.png second.jpg --format pdf --output-dir vectors --settin
 | `--format FORMAT` | Only `svg`, `eps`, `pdf`, `ai`, `dxf`; default `ai`. |
 | `--settings PATH` | JSON object of batch controls; `-` can read that JSON from stdin. |
 | `--profile NAME --profiles-file PATH` | Apply saved advanced controls after `--settings`; preserve batch basic/background selections. |
-| `--layout`, `--thin-stroke`, `--compact`, `--dxf-mode` | Same vector export options/defaults as single-image conversion. |
+| `--layout`, `--thin-stroke`, `--compact`, `--dxf-mode` | Same vector export options/defaults as single-image conversion; `--thin-stroke` selects the same hairline mode. |
 | `--overwrite DECISION` | `skip` default, `replace`, or `cancel`. Decision is consulted when preflight finds existing outputs. |
 
 Supply image filenames explicitly. The CLI has no directory recursion, glob expansion, worker-count, per-file settings, edit-plan, shrink, or bitmap-export switch for batch. Expand file lists in the caller, quote arguments, and use separate `vectorize` calls when those features are needed.

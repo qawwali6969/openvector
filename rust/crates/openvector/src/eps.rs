@@ -61,7 +61,7 @@ impl VectorWriter for EpsWriter<'_> {
     fn progress(&mut self, percent: i32) -> Result<(), Self::Error> { self.output.progress(percent) }
     fn accept_color(&mut self, color: &[u8; 4]) -> bool { color[3] > 50 }
     fn end_group(&mut self, color: &[u8; 4]) -> Result<(), Self::Error> { self.finish(color)?; self.started = false; Ok(()) }
-    fn begin_shape(&mut self, _: &[u8; 4], _: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, _: &[u8; 4], _: bool, _hairline: Option<f64>) -> Result<(), Self::Error> {
         if !self.started || !self.grouped { self.output.write(&format!("{}\n", self.operator("np", "newpath")), true)?; self.started = true; }
         Ok(())
     }

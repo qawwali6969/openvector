@@ -64,7 +64,7 @@ Use `--output` rather than shell redirection for normal deliverables: shell redi
 
 Standalone `export-*` commands default to `stacked`, unlike `vectorize`, `batch`, and Node `saveVector`. Set `layout` explicitly when matching workflows.
 
-Do not equate SVG cutouts with guaranteed nonoverlapping manufacturing paths. The current SVG writer can add opaque backing paths beneath holes to suppress seams. `--thin-stroke` adds same-color strokes (SVG width `0.09375`) and changes that backing behavior; it is not a centerline-tracing option. Inspect resulting paths before using them as cut geometry.
+Do not equate SVG cutouts with guaranteed nonoverlapping manufacturing paths. The current SVG writer can add opaque backing paths beneath holes to suppress seams. Two export modes change that: the CLI's `--thin-stroke` (v0.2.1, export option `hairline`) leaves holes open when their ink is under 6 px and strokes only sub-pixel ink; the older `thinStroke` option widens every path by 0.09375 user units and drops all backings. Neither is a centerline-tracing option. Inspect resulting paths before using them as cut geometry.
 
 SVG root dimensions are points at 72 points/inch. A 48x48 source yields `width="48pt" height="48pt" viewBox="0 0 48 48"`, displaying as 64x64 CSS pixels at 96 DPI. For a 48 CSS-pixel web placement, specify CSS width/height of `48px` while retaining the viewBox. A 1x bitmap export uses 48x48 pixels. Do not call this a tracing-scale defect or invent a `--dpi` flag.
 

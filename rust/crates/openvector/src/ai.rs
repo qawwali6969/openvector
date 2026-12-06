@@ -29,7 +29,7 @@ impl VectorWriter for AiWriter<'_> {
     fn accept_color(&mut self, color: &[u8; 4]) -> bool { color[3] > 50 }
     fn begin_group(&mut self, _: &[u8; 4]) -> Result<(), Self::Error> { self.output.write("u\n", false) }
     fn end_group(&mut self, _: &[u8; 4]) -> Result<(), Self::Error> { self.output.write("U\n", false) }
-    fn begin_shape(&mut self, color: &[u8; 4], holes: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, color: &[u8; 4], holes: bool, _hairline: Option<f64>) -> Result<(), Self::Error> {
         let rgb = format!("{} {} {}", self.formatter.component(color[2]), self.formatter.component(color[1]), self.formatter.component(color[0]));
         self.output.write(&format!("{rgb} Xa\n"), true)?;
         if self.thin { self.output.write(&format!("{rgb} XA\n"), true)?; }

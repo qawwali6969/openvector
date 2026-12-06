@@ -218,7 +218,7 @@ fn dxf_all_126984_coordinate_pairs_and_30_special_pairs() {
             "case" => {
                 let options = VectorOutputOptions { width: frame["width"].as_i64().unwrap() as i32, height: frame["height"].as_i64().unwrap() as i32,
                     output_width: frame["outputWidth"].as_i64().unwrap() as i32, output_height: frame["outputHeight"].as_i64().unwrap() as i32,
-                    shape_mode: 0, thin_stroke: false, hidden_size: 0, hidden_words: Vec::new() };
+                    shape_mode: 0, thin_stroke: false, hairline: false, hidden_size: 0, hidden_words: Vec::new() };
                 let point: [f64; 2] = std::array::from_fn(|axis| if special { double_bits(frame["pointBits"][axis].as_str().unwrap()) } else { frame["point"][axis].as_f64().unwrap() });
                 for (axis, coordinate) in transform_dxf_point(&options, point[0], point[1]).into_iter().enumerate() {
                     assert_eq!(bits_hex(coordinate), frame["expected"]["bits"][axis], "{name} pair {count} axis {axis}");

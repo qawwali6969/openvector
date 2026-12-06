@@ -151,7 +151,7 @@ impl VectorWriter for EmfWriter<'_> {
     fn accept_color(&mut self, color: &[u8; 4]) -> bool { color[3] > 50 }
     fn begin_group(&mut self, _: &[u8; 4]) -> Result<(), Self::Error> { self.record(70, &[28, 0x43494447, 2, 0, 0, self.dimensions[0], self.dimensions[1], 0]) }
     fn end_group(&mut self, _: &[u8; 4]) -> Result<(), Self::Error> { self.record(70, &[8, 0x43494447, 3]) }
-    fn begin_shape(&mut self, color: &[u8; 4], _: bool) -> Result<(), Self::Error> {
+    fn begin_shape(&mut self, color: &[u8; 4], _: bool, _hairline: Option<f64>) -> Result<(), Self::Error> {
         let rgb = color[2] as i32 | (color[1] as i32) << 8 | (color[0] as i32) << 16;
         if self.thin { self.record(38, &[self.next_handle, 0, 0, 0, rgb])?; self.record(37, &[self.next_handle])?; self.next_handle += 1; }
         else { self.record(37, &[0x80000008u32 as i32])?; }

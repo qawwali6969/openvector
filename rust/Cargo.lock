@@ -3701,7 +3701,7 @@ dependencies = [
 
 [[package]]
 name = "openvector"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64",
  "cc",
@@ -3720,7 +3720,7 @@ dependencies = [
 
 [[package]]
 name = "openvector-cli"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64",
  "ctrlc",

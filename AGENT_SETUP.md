@@ -9,9 +9,9 @@ It covers only the path that works without any user interface: the `openvector` 
 installed from npm, driven from a shell. No desktop app, no browser, no MCP server, no account.
 
 Everything below was verified against **openvector 0.1.8** on Linux x64 with Node.js 22.20.0;
-this fork's **v0.2.0** keeps that command surface and changes only the engine's threading. Build it
-from source if you want the speedup — see [System requirements](#system-requirements) and
-[Building v0.2.0](#building-v020-from-source).
+this fork's **v0.2.1** keeps that command surface, adds a hairline mode for line art and keeps the
+multithreaded engine. Build it from source — see [System requirements](#system-requirements) and
+[Building v0.2.1](#building-v021-from-source).
 The deep reference for every option is the agent skill in [`skills/openvector/SKILL.md`](skills/openvector/SKILL.md);
 this file is the short, practical path to a finished file.
 
@@ -50,11 +50,11 @@ Nothing is uploaded anywhere: tracing runs locally in the process.
 
 If Node.js is missing on the host, install it first (distro package, `nvm`, or the official tarball
 from nodejs.org). A chat task needs no source build: the npm package (0.1.8, single-threaded) is
-enough. Build v0.2.0 only when you want the multithreaded speed — see below.
+enough. Build v0.2.1 to get the multithreaded engine and the hairline export mode — see below.
 
 ## System requirements
 
-These are for this fork's **v0.2.0**, the edition that traces on a worker pool.
+These are for this fork's **v0.2.1**, the edition that traces on a worker pool.
 
 | | Minimum | Recommended |
 |---|---|---|
@@ -64,7 +64,7 @@ These are for this fork's **v0.2.0**, the edition that traces on a worker pool.
 | OS/arch | Linux x64/arm64, macOS arm64/x64, Windows x64 | |
 | Rust, C compiler | **Not needed** for the npm package; both needed for a source build | |
 
-**Threads.** v0.2.0 sizes its pool from the host (`available_parallelism`) and traces each
+**Threads.** v0.2.1 sizes its pool from the host (`available_parallelism`) and traces each
 region's contour on a worker, then merges the runs back in the original order — the export is
 byte-identical to v0.1.2. On a host with a single usable CPU the engine never builds a pool and
 runs the sequential path, so a 1–2 vCPU assistant loses nothing.
@@ -87,9 +87,9 @@ Measured on 2 vCPU (v0.1.2 → v0.2.0, same image, identical output): ornament 6
 single-thread run takes the same time it did before, and images whose time goes to segmentation
 rather than smoothing (for example a 1200 px palette run at 2.8 s) are unchanged.
 
-## Building v0.2.0 from source
+## Building v0.2.1 from source
 
-The npm package on the registry is upstream's 0.1.8; this fork's v0.2.0 is built from its own tree.
+The npm package on the registry is upstream's 0.1.8; this fork's v0.2.1 is built from its own tree.
 Only the CLI crate has to be compiled for a phone assistant:
 
 ```sh
@@ -100,7 +100,7 @@ sudo apt-get install -y build-essential          # or the platform's C toolchain
 # build and verify
 git clone https://github.com/qawwali6969/openvector.git && cd openvector
 cargo build --release --manifest-path rust/Cargo.toml -p openvector-cli
-rust/target/release/openvector --version        # -> 0.2.0
+rust/target/release/openvector --version        # -> 0.2.1
 ```
 
 `-p openvector-cli` compiles the CLI and its engine only, but Cargo still resolves the whole
@@ -209,9 +209,44 @@ Useful flags for chat work:
 ```sh
 --shrink-source     # reduce sources above 1.6 megapixels before tracing (faster, smaller file)
 --layout cutouts|stacked|grouped-cutouts   # path grouping, default grouped-cutouts
---thin-stroke       # keep fine lines on vector output; inspect the result
+--thin-stroke       # hairline mode for line art and ornaments (see below); inspect the result
 --force             # replace an existing output file (only when replacing is intended)
 ```
+
+### Thin lines, ornaments and drawings
+
+A photo of a print, an engraving, a patent drawing or an ornament is mostly **hairline ink**. The
+default export draws every region as a filled outline and adds an opaque backing under each hole so
+background seams do not show. Where a hole is itself hairline-thin, that backing is a second, paler
+copy of the stroke, and its antialiased edge bleeds one pixel into the neighbouring ink — so curls
+turn pale, gaps fill in and the drawing loses weight.
+
+`--thin-stroke` switches to the hairline export added in v0.2.1:
+
+- a hole whose ink is narrower than six source pixels stays open — no backing copy over the stroke;
+- ink below 0.8 px is stroked up to one visible pixel with a round join, so a sub-pixel line
+  neither disappears nor doubles;
+- wider shapes, photos and flat logos keep the exact default output (a 256 px logo is byte-identical).
+
+Measured on 2 vCPU, rendered with Skia at the source size (ΔE00 lower and SSIM higher is better):
+
+| Input | Mode | ΔE00 | SSIM | Paths | SVG |
+|---|---|---:|---:|---:|---:|
+| ornament 280 px (phone app size) | default | 2.226 | 0.9539 | 214 | 149 KB |
+| ornament 280 px | `--thin-stroke` | **1.788** | **0.9623** | 127 | **111 KB** |
+| ornament 600 px | default | 0.909 | 0.9822 | 196 | 210 KB |
+| ornament 600 px | `--thin-stroke` | **0.880** | **0.9838** | 125 | **174 KB** |
+| patent drawing 512 px | default | 2.406 | 0.9586 | 673 | 341 KB |
+| patent drawing 512 px | `--thin-stroke` | **1.963** | **0.9644** | 457 | **265 KB** |
+
+When to use it: ornaments, filigree, engravings, line drawings, handwriting-style line art, and any
+black-on-white source the phone has already scaled down. When not to: photographs, soft gradients,
+and flat logos without thin ink (the mode is a no-op there but inspect the result anyway).
+
+How to check the result before sending it: render the SVG at 1× and about 4× (`rsvg-convert`,
+`resvg`, Chromium, or `cairosvg`) and look at the narrowest curls. They should be one line wide, not
+two, and they should not break. The `thinStroke` export option in the low-level `export-svg` JSON
+still means the old "stroke every outline by 0.09375" behaviour; do not mix the two.
 
 ## 5. Sizing: what a chat can afford
 
